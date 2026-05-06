@@ -6,23 +6,35 @@ export default defineBackground(() => {
   });
 
   browser.runtime.onMessage.addListener(async (message) => {
-    const { isScrapedToolsMessage } = await import(
+    const { isEnrichSimilarwebMessage, isScrapedToolsMessage } = await import(
       '../src/messages/runtimeMessages'
     );
 
-    if (!isScrapedToolsMessage(message)) {
-      return undefined;
+    if (isScrapedToolsMessage(message)) {
+      const { getTrafficMinerDb, saveScrapedTools } = await import(
+        '../src/db/trafficMinerDb'
+      );
+
+      const records = await saveScrapedTools(
+        getTrafficMinerDb(),
+        message.payload.tools,
+      );
+
+      return { saved: records.length };
     }
 
-    const { getTrafficMinerDb, saveScrapedTools } = await import(
-      '../src/db/trafficMinerDb'
-    );
+    if (isEnrichSimilarwebMessage(message)) {
+      const { getTrafficMinerDb } = await import('../src/db/trafficMinerDb');
+      const { enrichDomainsWithSimilarweb } = await import(
+        '../src/similarweb/enrich'
+      );
 
-    const records = await saveScrapedTools(
-      getTrafficMinerDb(),
-      message.payload.tools,
-    );
+      return enrichDomainsWithSimilarweb(
+        getTrafficMinerDb(),
+        [message.payload.domain],
+      );
+    }
 
-    return { saved: records.length };
+    return undefined;
   });
 });

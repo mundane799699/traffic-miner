@@ -8,6 +8,7 @@ export default defineConfig({
     action: {
       default_title: 'Traffic Miner',
     },
+    host_permissions: ['https://data.similarweb.com/*'],
   },
   vite: () => ({
     plugins: [tailwindcss()],

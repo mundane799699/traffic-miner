@@ -9,7 +9,7 @@ The product direction is:
 1. **Scrape** - Extract tool records from AI navigation sites
 2. **Persist** - Save normalized records in IndexedDB
 3. **Review** - Inspect/search/sort tools in the dashboard
-4. **Enrich later** - Add Similarweb traffic data in a future iteration
+4. **Enrich** - Fetch Similarweb traffic data from the dashboard
 
 ## Current MVP Status
 
@@ -21,11 +21,11 @@ Implemented:
 - Dexie/IndexedDB persistence
 - Full-page dashboard opened from the extension toolbar action
 - TailwindCSS dashboard styling
+- Similarweb free API enrichment
 - Unit tests for scraper and persistence
 
 Not implemented yet:
 
-- Similarweb API enrichment
 - Export formats
 - Additional sites such as Futurepedia, TheresAnAIForThat, or AIStart
 
@@ -57,6 +57,9 @@ src/
     trafficMinerDb.test.ts
   messages/
     runtimeMessages.ts      # Runtime message contracts
+  similarweb/
+    client.ts               # Similarweb API client with retry
+    enrich.ts               # Batch enrichment and persistence
   scrapers/
     toolify.ts              # Toolify DOM extraction
     toolify.test.ts
@@ -99,8 +102,9 @@ This follows the WXT action-without-popup pattern.
 Dexie database:
 
 - Database name: `traffic-miner`
-- Table: `scrapedTools`
-- Schema: `&id, source, handle, domain, scrapedAt`
+- Tables:
+  - `scrapedTools`: `&id, source, handle, domain, scrapedAt`
+  - `trafficData`: `&domain, status, fetchedAt`
 
 Record ID:
 
@@ -144,21 +148,22 @@ The content script uses a debounced `MutationObserver` so dynamically rendered c
 
 ## Similarweb Free API
 
-Similarweb enrichment is planned, not currently wired into the app.
+Similarweb enrichment is triggered from the dashboard and handled by the background script.
 
-Future endpoint:
+Endpoint:
 
 ```text
 GET https://data.similarweb.com/api/v1/data?domain={domain}
 ```
 
-Future implementation rules:
+Implementation rules:
 
 - Call from background only
-- Use a real browser User-Agent if required
-- Add request delay, default 3s+
-- Retry transient failures with exponential backoff
-- Store raw response separately from scraped records
+- Use host permission for `https://data.similarweb.com/*`
+- Add request delay, default 3s between domains
+- Retry transient network failures up to 3 attempts
+- Save HTTP errors as failed traffic records without blocking the batch
+- Store raw response separately in `trafficData`
 - Transform metrics at display time
 
 Important response fields for future reports:

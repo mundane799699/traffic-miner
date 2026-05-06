@@ -12,7 +12,7 @@ Toolify page -> Content Script -> Background Script -> Dexie/IndexedDB -> Dashbo
 - Background script receives scraped records and writes them with Dexie
 - Dashboard page is an extension page opened from the toolbar action
 - Popup UI is intentionally not used
-- Similarweb enrichment is not implemented yet
+- Similarweb enrichment is dashboard-triggered and runs in the background
 
 ## Architecture Principles
 
@@ -107,8 +107,9 @@ All MVP data is persisted in IndexedDB via Dexie.
 Database:
 
 - Name: `traffic-miner`
-- Table: `scrapedTools`
-- Definition: `&id, source, handle, domain, scrapedAt`
+- Tables:
+  - `scrapedTools`: `&id, source, handle, domain, scrapedAt`
+  - `trafficData`: `&domain, status, fetchedAt`
 
 Record identity:
 
@@ -129,16 +130,18 @@ The dashboard should remain a read-only reporting surface unless a feature expli
 
 ## Similarweb API Integration
 
-Similarweb is planned but not implemented in the current MVP.
+Similarweb enrichment is triggered from the dashboard and executed by the background script.
 
-Future rules:
+Current rules:
 
 - All Similarweb API calls go through the background script
-- Batch processing should use configurable delay, default 3s between requests
-- Failed requests should be logged and skippable, not blocking
-- Response data should be stored as-is; transformation happens at display time
+- Host permission is declared for `https://data.similarweb.com/*`
+- Batch processing uses configurable delay, default 3s between requests
+- Network failures are retried up to 3 attempts
+- HTTP errors are saved as failed traffic records and do not block the batch
+- Response data is stored as-is; transformation happens at display time
 
-Candidate endpoint:
+Endpoint:
 
 ```text
 GET https://data.similarweb.com/api/v1/data?domain={domain}
@@ -163,8 +166,8 @@ Future enriched reports should support sorting/filtering by these metrics:
 
 - Invalid domains: skip and avoid saving unusable records
 - Duplicate records: upsert by `source:handle`
-- Network errors for future enrichment: retry with exponential backoff, max 3 retries
-- Rate limiting for future enrichment: increase delay dynamically
+- Network errors during enrichment: retry up to 3 attempts
+- Rate limiting: preserve delay between requests and save failures without blocking
 - Storage quota: warn user when approaching limits
 
 ## Testing And Verification
@@ -181,6 +184,7 @@ Relevant tests:
 
 - Scraper behavior: `src/scrapers/*.test.ts`
 - Dexie persistence: `src/db/*.test.ts`
+- Similarweb client and batch enrichment: `src/similarweb/*.test.ts`
 
 ## Adding New Features
 
